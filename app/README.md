@@ -19,6 +19,7 @@ bash app/build-app.sh
 ```
 
 - `app/build/Tsuyaku.app` ができる（初回は WhisperKit の取得とビルドで数分かかる）
+- ReazonSpeech を動かすライブラリ（sherpa-onnx、約21MB）がなければ、`app/fetch-sherpa-onnx.sh` で `vendor/sherpa-onnx/`（git の管理対象外）に取得する。公開されている SHA-256 と照らし合わせ、違えば止まる
 - 作り直すたびに macOS から別のアプリとみなされ（アドホック署名）、次の「2. 初回の許可」がもう一度出ることがある
 
 ## 2. 起動と初回の許可
@@ -38,7 +39,7 @@ open app/build/Tsuyaku.app
 
 拒否してしまったときは、システム設定 → プライバシーとセキュリティ から「Tsuyaku」を許可し直す（項目の名前は macOS の版で少し違うことがある）。
 
-## 3. 翻訳エンジンの準備（初回だけ）
+## 3. 翻訳と文字起こしのエンジンの準備（初回だけ）
 
 画面の「翻訳」で、Apple と PLaMo 0.8B・2B・8B を切り替えられる（会議の前に選ぶ。取り込み中は変えられない）。既定は PLaMo 2B なので、先に下の「PLaMo の準備」が必要。
 
@@ -82,6 +83,21 @@ uv pip install --python .venv/bin/python mlx-lm mlx transformers numba huggingfa
 - 0.8B・8B を使うときは、コマンドの `2b` を `0.8b`・`8b` に変える
 - モデルには Python のコードが同梱されており、読み込むときに実行される（`trust_remote_code`）。モデルを更新したときは、同梱のコードの中身を確認する
 
+### ReazonSpeech の準備（文字起こしで使うときだけ）
+
+文字起こしの「ReazonSpeech」は、ReazonSpeech の日英版のモデルを [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)（音声認識のライブラリ）で動かす。日本語と英語、まじった発言も1つのモデルで書き起こす。言語の指定は使わない（「相手の言語」は翻訳の向きにだけ効く）。
+
+モデルをダウンロードする（約77MB）。`models/reazonspeech/` に置き（git の管理対象外）、SHA-256 を照らし合わせる。
+
+```bash
+bash app/fetch-reazonspeech-model.sh
+```
+
+- 出力に句読点はない。英語は全部大文字で出るので、小文字に直して表示する
+- 速さ：見本の音声（11〜16秒）を、実時間の約2%の時間で文字にした（Apple M1・16GB、`swift test` の値）
+- 長い区切りの中で言語が切り替わると、ほとんど書き起こさないことがある。日英がまじった16秒の見本をまとめて渡すと1語だけ、4秒ずつに切ると書き起こせた（公式の Python 版でも同じ）。アプリは息継ぎで数秒ずつに区切って渡す
+- 利用条件：sherpa-onnx は Apache-2.0。モデルは、sherpa-onnx の作者が `reazon-research/reazonspeech-k2-v2-ja-en` から変換して [Hugging Face](https://huggingface.co/csukuangfj/reazonspeech-k2-v2-ja-en) に置いたもの。モデルのライセンスは配布元に書かれていない（日本語だけの版の [reazonspeech-k2-v2](https://huggingface.co/reazon-research/reazonspeech-k2-v2) は Apache-2.0）。使う前に確認する（モデルはこのリポジトリに含まれない）
+
 ## 4. 会議での使い方
 
 1. **ヘッドホンを使う**。スピーカーだと相手の声がマイクにも入り、自分側に誤った字幕が出る。画面の「出力」で、イヤホンなどに切り替えられる（スピーカーから音が出ていると警告が出る）
@@ -91,10 +107,10 @@ uv pip install --python .venv/bin/python mlx-lm mlx transformers numba huggingfa
    | 項目 | 選び方 |
    |---|---|
    | 会議アプリ | 使っている会議アプリ。Zoom・Teams で「見つかりません」と出たら「システム全体」を選ぶ（Zoom・Teams の判定は未確認） |
-   | 相手の認識 | Apple＝速い。WhisperKit＝英語の精度が高いが、区切りごとにまとめて処理するので字幕が出るまで遅い |
+   | 相手の認識 | Apple＝速い。WhisperKit＝英語の精度が高いが、区切りごとにまとめて処理するので字幕が出るまで遅い。ReazonSpeech＝区切りごとに処理するが軽くて速い。日英がまじっても1つで書き起こす（先に「ReazonSpeech の準備」が必要） |
    | 相手の言語 | 相手が話す言語。英語なら地域も選ぶ（地域は Apple のときだけ効く。インド英語なら「英語（インド）」）。**日本語**を選ぶと、相手の発言を英語に訳す |
-   | 翻訳 | 上の「3. 翻訳エンジンの準備」を参照 |
-   | 自分の認識 | 既定は WhisperKit（日本語と英語が混ざっても書き出せる）。遅いと感じたら Apple（日本語として聞き取るので、英語の発言はうまく書き出せない） |
+   | 翻訳 | 上の「3. 翻訳と文字起こしのエンジンの準備」を参照 |
+   | 自分の認識 | 既定は WhisperKit（日本語と英語が混ざっても書き出せる）。遅いと感じたら ReazonSpeech（軽くて速い。日英がまじっても書き出す）か Apple（日本語として聞き取るので、英語の発言はうまく書き出せない） |
    | マイクを使う | 自分の発言も字幕にするならオン |
    | マイク | 使うマイク。既定は「システムの設定に従う」。選んだ装置は次に起動したときも使う（抜かれていたら、システムの設定のマイクを使う） |
    | 出力 | 会議の音を聞く装置（イヤホンなど）。**切り替えると Mac 全体の出力が変わる**（ほかのアプリの音も同じ装置から出る）。会議アプリの中でスピーカーを選んでいる場合は、そちらが優先される。取り込み中でも切り替えられ、切り替えると相手側の取り込みを自動で始め直す |
@@ -110,8 +126,8 @@ uv pip install --python .venv/bin/python mlx-lm mlx transformers numba huggingfa
 - 大きい文字：訳文。英語の発言は日本語に、日本語の発言は英語に訳す（言語は書き出された文から自動で判定）
 - 小さい文字：使ったエンジン、話し終わってから確定・訳文が出るまでの秒数
 - 上の「遅延」：話し終わりから訳文までの秒数の中央値と、遅い方から1割の値（目標は1〜3秒）
-- 「WhisperKit の調整…」：別のウィンドウで、話し始めの判断（基準の下限・上限・雑音の倍率）、雑音の区切りを捨てる秒数、捨てる相づち・決まり文句の一覧、Whisper の自信の基準を変えられる。「保存」（⌘S）すると、取り込み中でも次の音・次の区切りからすぐ反映される。保存した値は次に起動したときも使う。「既定に戻す」で元の値に戻せる（保存するまで反映されない）
-- 「相手の音」「自分の声」のバー：取り込んでいる音の大きさ。話している（音が出ている）と判断している間は、ランプとバーが緑に光る。オレンジの縦線は、WhisperKit が話し始めと判断する音量（マイクの雑音に合わせて自動で変わる）。しゃべってもバーが動かないなら、音が届いていない
+- 「文字起こしの調整…」：別のウィンドウで、WhisperKit・ReazonSpeech の話し始めの判断（基準の下限・上限・雑音の倍率）、雑音の区切りを捨てる秒数、捨てる相づち・決まり文句の一覧、Whisper の自信の基準（WhisperKit のときだけ）を変えられる。「保存」（⌘S）すると、取り込み中でも次の音・次の区切りからすぐ反映される。保存した値は次に起動したときも使う。「既定に戻す」で元の値に戻せる（保存するまで反映されない）
+- 「相手の音」「自分の声」のバー：取り込んでいる音の大きさ。話している（音が出ている）と判断している間は、ランプとバーが緑に光る。オレンジの縦線は、WhisperKit・ReazonSpeech が話し始めと判断する音量（マイクの雑音に合わせて自動で変わる）。しゃべってもバーが動かないなら、音が届いていない
 
 ## 5. 字幕の保存
 
@@ -133,10 +149,12 @@ uv pip install --python .venv/bin/python mlx-lm mlx transformers numba huggingfa
 | 「スピーカーから音が出ています」と出る | 内蔵スピーカー・画面のスピーカーなどから音が出ている。「出力」でイヤホンなどに切り替える。Bluetooth・USB の装置は、イヤホンかスピーカーか判別できないため警告しない |
 | 訳文が出ない | Apple なら言語パック、PLaMo なら Python の環境とモデル（3. を参照）。PLaMo のサーバーのログは保存先フォルダーの `plamo-server.log` |
 | 「準備中…」のまま進まない | WhisperKit の初回と作り直した後は数分〜十数分かかることがある（アクティビティモニタで `ANECompilerService` が動いていれば変換中）。それが動いていないのに15分以上続くときは、アプリを終了して起動し直す |
-| 「はい」「ありがとう」などの短い字幕が勝手に出る | WhisperKit が小さな雑音から文を作ってしまう現象（ハルシネーション）。声のある時間が0.3秒未満の区切りは文字起こしせず、自信の低い文と、3秒未満の区切りで決まった相づちだけの文は捨てているが、すべては防げない。ヘッドホンを使うと減る。「WhisperKit の調整…」で、捨てる相づちを足したり、声の最短の秒数を長くしたりできる |
-| 「はい」「ありがとう」「ありがとうございます」「Thank you」などとだけ言っても字幕が出ない | 上のハルシネーション対策で捨てているため（3秒未満の区切りでこの言葉だけのとき）。相づちは訳さなくても話の筋は追えるため、誤った字幕を減らす方を選んでいる。出したい言葉は「WhisperKit の調整…」の一覧から消す |
+| 「はい」「ありがとう」などの短い字幕が勝手に出る | WhisperKit が小さな雑音から文を作ってしまう現象（ハルシネーション）。声のある時間が0.3秒未満の区切りは文字起こしせず、自信の低い文と、3秒未満の区切りで決まった相づちだけの文は捨てているが、すべては防げない。ヘッドホンを使うと減る。「文字起こしの調整…」で、捨てる相づちを足したり、声の最短の秒数を長くしたりできる |
+| 「はい」「ありがとう」「ありがとうございます」「Thank you」などとだけ言っても字幕が出ない | 上のハルシネーション対策で捨てているため（3秒未満の区切りでこの言葉だけのとき）。相づちは訳さなくても話の筋は追えるため、誤った字幕を減らす方を選んでいる。出したい言葉は「文字起こしの調整…」の一覧から消す |
 | 相手と自分が同時に話すと字幕が遅れる | WhisperKit を両方で使うと、モデル1つを順番に使うため、もう一方の処理を待つ（1件あたり1秒前後）。字幕が出なくなるわけではない |
-| WhisperKit で、相手が続けて話すと字幕がなかなか出ない | 区切り（4秒を超えたら0.3秒の息継ぎ、それより短ければ0.7秒の無音。どちらもなければ12秒で一番静かな所）が来るまで、まとめて待つため |
+| 「ReazonSpeech のモデルが見つかりません」と出る | 「3.」の「ReazonSpeech の準備」のコマンドでモデルを取得する |
+| ReazonSpeech で、長く話した発言の字幕が抜ける・短くなる | 長い区切りの中で日本語と英語が切り替わると、ほとんど書き起こさないことがある（「ReazonSpeech の準備」を参照）。息継ぎを入れて話すと区切られる |
+| WhisperKit・ReazonSpeech で、相手が続けて話すと字幕がなかなか出ない | 区切り（4秒を超えたら0.3秒の息継ぎ、それより短ければ0.7秒の無音。どちらもなければ12秒で一番静かな所）が来るまで、まとめて待つため |
 | Chrome の別のタブの音（動画など）まで字幕になる | Chrome の音はまとめて取り込むため。会議中は他のタブで音を出さない |
 
 ## 開発者向け：自動テスト
@@ -151,9 +169,21 @@ mkdir -p app/build/logs
 open -W -n app/build/Tsuyaku.app --args --autotest 60 "$PWD/app/build/logs/autotest.txt" Apple Apple
 ```
 
-- 引数：`--autotest <秒> <結果ファイル> [<相手のエンジン> <自分のエンジン> [<翻訳エンジン>]]`（文字起こしは `Apple` か `WhisperKit`、翻訳は `apple`・`plamo-0.8b`・`plamo-2b`・`plamo-8b`）
+- 引数：`--autotest <秒> <結果ファイル> [<相手のエンジン> <自分のエンジン> [<翻訳エンジン>]]`（文字起こしは `Apple`・`WhisperKit`・`ReazonSpeech`、翻訳は `apple`・`plamo-0.8b`・`plamo-2b`・`plamo-8b`）
 - 起動したら、別のターミナルで英語や日本語の音声ファイルを流す（例：`afplay <音声ファイル>`）
-- 進み具合は `<結果ファイル>.trace` に書かれる（普段の `trace.log` の段階に加えて、WhisperKit の発言ごとの秒数・文字数も書く）。予定より10分以上長引くと、止まった段階を結果ファイルに書いて終了する（WhisperKit の初回のモデルの変換待ちを見込んでいる）
+- 進み具合は `<結果ファイル>.trace` に書かれる（普段の `trace.log` の段階に加えて、WhisperKit・ReazonSpeech の発言ごとの秒数・文字数も書く）。予定より10分以上長引くと、止まった段階を結果ファイルに書いて終了する（WhisperKit の初回のモデルの変換待ちを見込んでいる）
+
+単体テスト（ReazonSpeech の出力の整え方と、モデルがあるときは見本の音声の書き起こし）は次のコマンドで動かす。モデルがなければ書き起こしのテストは飛ばす。
+
+先に sherpa-onnx を取得する（`bash app/build-app.sh` を一度動かしていれば要らない）。ないと、`swift build`・`swift test` はヘッダーが見つからずに失敗する。
+
+```bash
+bash app/fetch-sherpa-onnx.sh
+```
+
+```bash
+swift test --package-path app
+```
 
 ## ファイル
 
@@ -162,11 +192,16 @@ open -W -n app/build/Tsuyaku.app --args --autotest 60 "$PWD/app/build/logs/autot
 | `app/Sources/Tsuyaku/App.swift` | 画面 |
 | `app/Sources/Tsuyaku/SessionModel.swift` | 開始・停止、字幕と翻訳の受け渡し、自動テスト |
 | `app/Sources/Tsuyaku/AudioSources.swift` | 会議アプリの音（Core Audio Process Tap）とマイクの取り込み |
-| `app/Sources/Tsuyaku/Transcribers.swift` | 文字起こし（Apple・WhisperKit）と、文の言語の判定 |
-| `app/Sources/Tsuyaku/WhisperTuning.swift` | WhisperKit の調整の値（保存とすぐの反映）と、調整の画面 |
+| `app/Sources/Tsuyaku/Transcribers.swift` | 文字起こし（Apple・WhisperKit）、無音で区切って文字にする仕組み（WhisperKit・ReazonSpeech で共通）、文の言語の判定 |
+| `app/Sources/Tsuyaku/ReazonSpeech.swift` | ReazonSpeech の日英版を sherpa-onnx で動かす部分 |
+| `app/Sources/CSherpaOnnx/module.modulemap` | sherpa-onnx の C の関数を Swift から呼ぶための設定（ヘッダーは `vendor/sherpa-onnx/include/`） |
+| `app/Sources/Tsuyaku/WhisperTuning.swift` | 文字起こし（WhisperKit・ReazonSpeech）の調整の値（保存とすぐの反映）と、調整の画面 |
 | `app/Sources/Tsuyaku/Services.swift` | 翻訳（Apple・PLaMo のサーバーの起動と問い合わせ）、保存、遅延の記録、自動テストの進み具合の記録 |
 | `app/Info.plist` | アプリ名、アイコンのファイル名、許可を求めるときの説明文、この Mac の中のサーバーとの http 通信の許可 |
-| `app/build-app.sh` | ビルドして .app にまとめ、アイコンを入れて署名する |
+| `app/build-app.sh` | ビルドして .app にまとめ、アイコンを入れて署名する（sherpa-onnx がなければ先に取得する） |
+| `app/fetch-sherpa-onnx.sh` | sherpa-onnx の Mac 用の静的ライブラリとヘッダーを `vendor/sherpa-onnx/` に取得する |
+| `app/fetch-reazonspeech-model.sh` | ReazonSpeech の日英版のモデルを `models/reazonspeech/` に取得する |
+| `app/Tests/TsuyakuTests/ReazonSpeechTests.swift` | ReazonSpeech の単体テスト |
 | `app/Icon/AppIcon.svg` | アイコンの元の絵（T の形＝一番上の字幕の行と一番高い音の波） |
 | `app/Icon/make-icon.sh`・`app/Icon/render.swift` | 元の絵からアイコン（`app/Icon/AppIcon.icns`）を作り直す。絵を直したら `bash app/Icon/make-icon.sh` を実行してから、`bash app/build-app.sh` でビルドする |
 | `app/Icon/AppIcon.icns` | アプリのアイコン（16〜1024 ピクセルの10種類をまとめたもの） |

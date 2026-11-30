@@ -9,8 +9,8 @@ struct TsuyakuApp: App {
         WindowGroup("Tsuyaku") {
             ContentView(model: appDelegate.model)
         }
-        // WhisperKit の調整は別のウィンドウで行う（会議中も字幕を見ながら変えられるように）
-        Window("WhisperKit の調整", id: "whisper-tuning") {
+        // 文字起こし（WhisperKit・ReazonSpeech）の調整は別のウィンドウで行う（会議中も字幕を見ながら変えられるように）
+        Window("文字起こしの調整", id: "whisper-tuning") {
             WhisperTuningView()
         }
         .windowResizability(.contentMinSize)
@@ -186,7 +186,7 @@ struct ContentView: View {
         }
     }
 
-    /// 文字起こしのエンジン（Apple・WhisperKit）の切り替え
+    /// 文字起こしのエンジン（Apple・WhisperKit・ReazonSpeech）の切り替え
     private func enginePicker(_ selection: Binding<ASREngine>) -> some View {
         Picker("", selection: selection) {
             ForEach(ASREngine.allCases) { Text($0.rawValue).tag($0) }
@@ -209,7 +209,7 @@ struct ContentView: View {
                 if model.isBusy { ProgressView().controlSize(.small) }
                 Text(model.status).font(.callout)
                 Spacer()
-                Button("WhisperKit の調整…") { openWindow(id: "whisper-tuning") }
+                Button("文字起こしの調整…") { openWindow(id: "whisper-tuning") }
                     .help("話し始めの判断や、誤った字幕の捨て方を変えます。保存するとすぐ反映されます")
                 Button("保存先を Finder で開く") { AppFolders.revealInFinder() }
             }
@@ -283,7 +283,7 @@ struct MeterView: View {
             .frame(width: 160, height: 8)
         }
         .animation(.linear(duration: 0.1), value: meter.level)
-        .help("緑に光っている間は、話している（音が出ている）と判断しています。オレンジの線は、話し始めと判断する音量です（WhisperKit のとき）")
+        .help("緑に光っている間は、話している（音が出ている）と判断しています。オレンジの線は、話し始めと判断する音量です（WhisperKit・ReazonSpeech のとき）")
     }
 }
 

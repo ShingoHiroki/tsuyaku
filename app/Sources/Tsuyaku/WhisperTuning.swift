@@ -1,7 +1,8 @@
 import Foundation
 import SwiftUI
 
-/// WhisperKit の区切り方と、誤った字幕（ハルシネーション）の捨て方の調整値。
+/// 区切って文字にするエンジン（WhisperKit・ReazonSpeech）の区切り方と、誤った字幕（ハルシネーション）の捨て方の調整値。
+/// 自信の下限と繰り返しの上限は、WhisperKit のときだけ使う。
 /// 調整の画面で保存すると、取り込み中でも次に届く音・次の区切りからすぐ反映される。保存した値は次に起動したときも使う
 struct WhisperTuning: Codable, Equatable {
     /// 話し始めと判断する音量（RMS）は「雑音の大きさ × noiseFactor」。ただし thresholdMin〜thresholdMax の範囲に収める
@@ -70,7 +71,7 @@ struct WhisperTuning: Codable, Equatable {
         stored = tuning
         lock.unlock()
         if let data = try? JSONEncoder().encode(tuning) { UserDefaults.standard.set(data, forKey: key) }
-        DebugTrace.log("WhisperKit の調整を保存：\(tuning.summary)")
+        DebugTrace.log("文字起こしの調整を保存：\(tuning.summary)")
     }
 }
 
@@ -92,7 +93,7 @@ struct WhisperTuningView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("保存すると、取り込み中でも次の音・次の区切りからすぐ反映されます。相手側・自分側の両方に効きます（WhisperKit を選んでいる側だけ）")
+            Text("保存すると、取り込み中でも次の音・次の区切りからすぐ反映されます。相手側・自分側の両方に効きます（WhisperKit か ReazonSpeech を選んでいる側だけ。「Whisper の自信」は WhisperKit のときだけ）")
                 .font(.callout)
                 .foregroundStyle(.secondary)
 
@@ -118,7 +119,7 @@ struct WhisperTuningView: View {
                         listEditor("いつも捨てる決まり文句（1行に1つ）", text: $hallucinationText,
                                    note: "長さに関係なく、これを含む字幕を捨てる")
                     }
-                    section("Whisper の自信") {
+                    section("Whisper の自信（WhisperKit のときだけ）") {
                         numberRow("自信の下限", value: $draft.minAvgLogprob, format: "%.2f",
                                   note: "これより自信の低い文を捨てる。0 に近づけるほど厳しい（一般的な値は -1.0）")
                         numberRow("繰り返しの上限", value: $draft.maxCompressionRatio, format: "%.1f",

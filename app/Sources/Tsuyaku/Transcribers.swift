@@ -34,7 +34,17 @@ extension LiveTranscriber {
 enum ASREngine: String, CaseIterable, Identifiable {
     case apple = "Apple"
     case whisper = "WhisperKit"
+    /// 日本語と英語がまじった発言も1つのモデルで書き起こす。言語の指定は使わない
+    case reazon = "ReazonSpeech"
     var id: String { rawValue }
+}
+
+/// 区切った音声（16kHz・1ch）を文字にするエンジン。相手側・自分側で1つを共有し、処理は順番に行う
+protocol SegmentRecognizer: AnyObject, Sendable {
+    var name: String { get }
+    func load() async throws
+    /// language は "ja" か "en"。言語を指定できないエンジンは使わない
+    func transcribe(_ samples: [Float], language: String) async throws -> String
 }
 
 /// 時刻の記録を、音声スレッドと結果を受け取るスレッドの間で安全に共有する
@@ -133,8 +143,9 @@ final class AppleLiveTranscriber: LiveTranscriber {
 // MARK: - WhisperKit
 
 /// WhisperKit のモデルは1つだけ読み込み、相手側・自分側で共有する（同時に動かすと M1 では重いため、処理は順番に行う）
-actor WhisperService {
+actor WhisperService: SegmentRecognizer {
     static let shared = WhisperService()
+    nonisolated let name = "WhisperKit"
     static let modelName = "large-v3-v20240930_626MB"
     /// モデルはリポジトリのルートの models/ に置く（ない場合は初回にダウンロードする）
     static let modelsDir = URL(fileURLWithPath: #filePath)
@@ -196,9 +207,10 @@ actor WhisperService {
     }
 }
 
-/// 無音で発言を区切り、区切りごとに WhisperKit で文字起こしする
-final class WhisperLiveTranscriber: LiveTranscriber {
-    let engineName = "WhisperKit"
+/// 無音で発言を区切り、区切りごとに SegmentRecognizer（WhisperKit・ReazonSpeech）で文字起こしする
+final class SegmentedLiveTranscriber: LiveTranscriber {
+    let engineName: String
+    private let recognizer: SegmentRecognizer
     private let language: String
     private let converter = BufferConverter(
         outputFormat: AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!)
@@ -230,12 +242,14 @@ final class WhisperLiveTranscriber: LiveTranscriber {
     /// 今の区切りの中で、基準を超えた音（声）の秒数
     private var voiced = 0.0
 
-    init(language: String) {
+    init(recognizer: SegmentRecognizer, language: String) {
+        self.recognizer = recognizer
+        self.engineName = recognizer.name
         self.language = language
     }
 
     func prepare() async throws {
-        try await WhisperService.shared.load()
+        try await recognizer.load()
     }
 
     func start(onEvent: @escaping TranscriptHandler) async throws {
@@ -316,23 +330,24 @@ final class WhisperLiveTranscriber: LiveTranscriber {
     }
 
     private func finishSegment(_ segment: [Float], id: UUID, speechEnd: Date, voiced: Double) {
-        // 声の時間が短すぎる区切り（物音・息など）は、文字起こしせずに捨てる（WhisperKit の順番待ちも減らす）
+        // 声の時間が短すぎる区切り（物音・息など）は、文字起こしせずに捨てる（文字起こしの順番待ちも減らす）
         let tuning = WhisperTuning.current
         if voiced < tuning.minVoiced {
             emit(TranscriptEvent(id: id, text: "", isFinal: true, speechEnd: speechEnd))
             return
         }
         let language = self.language
+        let recognizer = self.recognizer
         let isShort = Double(segment.count) / sampleRate < tuning.shortSegment
         Task { [weak self] in
-            let text = (try? await WhisperService.shared.transcribe(segment, language: language)) ?? ""
+            let text = (try? await recognizer.transcribe(segment, language: language)) ?? ""
             // 文字起こしを待つ間に保存された調整も使う
             let tuning = WhisperTuning.current
             let bare = WhisperTuning.normalize(text)
             let isNoise = text.isEmpty
                 || tuning.hallucinationPhrases.contains { !$0.isEmpty && text.localizedCaseInsensitiveContains($0) }
                 || (isShort && tuning.shortPhrases.contains { WhisperTuning.normalize($0) == bare })
-            if isNoise && !text.isEmpty { DebugTrace.detail("WhisperKit：決まり文句のため捨てた（\(language)）") }
+            if isNoise && !text.isEmpty { DebugTrace.detail("\(recognizer.name)：決まり文句のため捨てた（\(language)）") }
             self?.emit(TranscriptEvent(id: id, text: isNoise ? "" : text, isFinal: true, speechEnd: speechEnd))
         }
     }

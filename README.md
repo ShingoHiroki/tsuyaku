@@ -9,7 +9,8 @@
 | パス | 内容 |
 |---|---|
 | `app/` | Tsuyaku のアプリ本体（字幕と翻訳まで）。使い方は中の README.md |
-| `models/` | WhisperKit と PLaMo（`models/plamo/`）のモデル。git の管理対象外（再ダウンロードできる） |
+| `models/` | WhisperKit・PLaMo（`models/plamo/`）・ReazonSpeech（`models/reazonspeech/`）のモデル。git の管理対象外（再ダウンロードできる） |
+| `vendor/` | ReazonSpeech を動かすライブラリ（sherpa-onnx）。git の管理対象外（`app/build-app.sh` が `app/fetch-sherpa-onnx.sh` で取得する） |
 | `.venv/` | PLaMo を動かす Python の仮想環境。git の管理対象外（手元で作る。`app/README.md` の「PLaMo の準備」） |
 
 ## ライセンス
@@ -22,3 +23,5 @@
 |---|---|
 | [WhisperKit](https://github.com/argmaxinc/WhisperKit) | MIT License |
 | [PLaMo 3 Translate](https://huggingface.co/pfnet) のモデル | [PLaMo Community License](https://plamo.preferredai.jp/info/plamo-community-license-ja)（使う前に条件を確認する） |
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | Apache License 2.0 |
+| [ReazonSpeech の日英版](https://huggingface.co/csukuangfj/reazonspeech-k2-v2-ja-en) のモデル | 配布元に書かれていない（使う前に確認する。`app/README.md` の「ReazonSpeech の準備」） |

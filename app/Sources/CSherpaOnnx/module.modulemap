@@ -1,0 +1,6 @@
+// sherpa-onnx の C の関数を Swift から呼ぶためのモジュール。
+// ヘッダーとライブラリはリポジトリのルートの vendor/sherpa-onnx/ に置く（app/fetch-sherpa-onnx.sh が取得する）
+module CSherpaOnnx [system] {
+    header "../../../vendor/sherpa-onnx/include/c-api.h"
+    export *
+}

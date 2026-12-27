@@ -4,6 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 
+# ReazonSpeech を動かすライブラリ（sherpa-onnx）がなければ取得する
+bash fetch-sherpa-onnx.sh
+
 swift build -c release
 
 APP="build/Tsuyaku.app"

@@ -6,6 +6,8 @@ export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Develope
 
 # ReazonSpeech を動かすライブラリ（sherpa-onnx）がなければ取得する
 bash fetch-sherpa-onnx.sh
+# Haas を動かす公式の Swift パッケージ（HaasCoreML）がなければ取得する
+bash fetch-haas-coreml.sh
 
 swift build -c release
 

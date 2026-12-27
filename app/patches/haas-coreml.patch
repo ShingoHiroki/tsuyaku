@@ -1,0 +1,15 @@
+--- a/Sources/HaasCoreML/TextEncoder.swift
++++ b/Sources/HaasCoreML/TextEncoder.swift
+@@ -192,8 +192,10 @@
+         guard trieSize % 4 == 0, 4 + trieSize <= bytes.count else {
+             throw HaasError.unsupported("malformed normalisation table")
+         }
+-        units = stride(from: 4, to: 4 + trieSize, by: 4).map { i in
+-            UInt32(bytes[i]) | UInt32(bytes[i + 1]) << 8 | UInt32(bytes[i + 2]) << 16 | UInt32(bytes[i + 3]) << 24
++        units = stride(from: 4, to: 4 + trieSize, by: 4).map { (i: Int) -> UInt32 in
++            let low = UInt32(bytes[i]) | UInt32(bytes[i + 1]) << 8
++            let high = UInt32(bytes[i + 2]) << 16 | UInt32(bytes[i + 3]) << 24
++            return low | high
+         }
+         strings = Array(bytes[(4 + trieSize)...])
+     }

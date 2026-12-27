@@ -9,7 +9,7 @@ struct TsuyakuApp: App {
         WindowGroup("Tsuyaku") {
             ContentView(model: appDelegate.model)
         }
-        // 文字起こし（WhisperKit・ReazonSpeech）の調整は別のウィンドウで行う（会議中も字幕を見ながら変えられるように）
+        // 文字起こし（WhisperKit・ReazonSpeech・Haas）の調整は別のウィンドウで行う（会議中も字幕を見ながら変えられるように）
         Window("文字起こしの調整", id: "whisper-tuning") {
             WhisperTuningView()
         }
@@ -90,15 +90,22 @@ struct ContentView: View {
             }
             GridRow {
                 Text("相手の認識")
-                HStack(spacing: 16) {
-                    enginePicker($model.remoteEngine)
-                    // 日本語を選ぶと、相手の発言を英語に訳す（訳す向きは、書き出された文字の言語で決まる）
-                    Picker("相手の言語", selection: $model.remoteLocale) {
-                        ForEach(SessionModel.remoteLocales, id: \.id) { Text($0.label).tag($0.id) }
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 16) {
+                        enginePicker($model.remoteEngine)
+                        // 日本語を選ぶと、相手の発言を英語に訳す（訳す向きは、書き出された文字の言語で決まる）
+                        Picker("相手の言語", selection: $model.remoteLocale) {
+                            ForEach(SessionModel.remoteLocales, id: \.id) { Text($0.label).tag($0.id) }
+                        }
+                        .fixedSize()
                     }
-                    .fixedSize()
+                    .disabled(locked)
+                    if let warning = model.remoteEngineWarning {
+                        Text(warning)
+                            .font(.callout)
+                            .foregroundStyle(.orange)
+                    }
                 }
-                .disabled(locked)
             }
             GridRow {
                 Text("自分の認識")
@@ -186,7 +193,7 @@ struct ContentView: View {
         }
     }
 
-    /// 文字起こしのエンジン（Apple・WhisperKit・ReazonSpeech）の切り替え
+    /// 文字起こしのエンジン（Apple・WhisperKit・ReazonSpeech・Haas）の切り替え
     private func enginePicker(_ selection: Binding<ASREngine>) -> some View {
         Picker("", selection: selection) {
             ForEach(ASREngine.allCases) { Text($0.rawValue).tag($0) }
@@ -283,7 +290,7 @@ struct MeterView: View {
             .frame(width: 160, height: 8)
         }
         .animation(.linear(duration: 0.1), value: meter.level)
-        .help("緑に光っている間は、話している（音が出ている）と判断しています。オレンジの線は、話し始めと判断する音量です（WhisperKit・ReazonSpeech のとき）")
+        .help("緑に光っている間は、話している（音が出ている）と判断しています。オレンジの線は、話し始めと判断する音量です（WhisperKit・ReazonSpeech・Haas のとき）")
     }
 }
 

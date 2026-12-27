@@ -36,6 +36,8 @@ enum ASREngine: String, CaseIterable, Identifiable {
     case whisper = "WhisperKit"
     /// 日本語と英語がまじった発言も1つのモデルで書き起こす。言語の指定は使わない
     case reazon = "ReazonSpeech"
+    /// 日本語用。句読点つきで書き出す。言語の指定は使わない
+    case haas = "Haas"
     var id: String { rawValue }
 }
 
@@ -207,7 +209,7 @@ actor WhisperService: SegmentRecognizer {
     }
 }
 
-/// 無音で発言を区切り、区切りごとに SegmentRecognizer（WhisperKit・ReazonSpeech）で文字起こしする
+/// 無音で発言を区切り、区切りごとに SegmentRecognizer（WhisperKit・ReazonSpeech・Haas）で文字起こしする
 final class SegmentedLiveTranscriber: LiveTranscriber {
     let engineName: String
     private let recognizer: SegmentRecognizer

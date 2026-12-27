@@ -1,5 +1,5 @@
 #!/bin/bash
-# ReazonSpeech の日英版（sherpa-onnx 用に変換したもの）のモデルを models/reazonspeech/ に取得する（約77MB）。
+# ReazonSpeech の日英版（sherpa-onnx 用に変換したもの）のモデルを models/reazonspeech/ に取得する（約81MB。自動テストで使う見本の音声3つを含む）。
 # 取得したファイルは SHA-256 と照らし合わせ、通ったものだけを置く。取得済みのファイルが合わなければ、消して取り直す。
 # 使い方（リポジトリのルートで）：bash app/fetch-reazonspeech-model.sh
 set -euo pipefail
@@ -16,13 +16,16 @@ FILES=(
     "decoder-epoch-35-avg-1.onnx 90b60985672df5023e187e9d25aa2dc93abc4286bfacf71a35a78a6b76d88df5"
     "joiner-epoch-35-avg-1.int8.onnx c7f4ba40a8ae307a6c30b5c06e2570add04466bcb45bab62699f0ec5d00ed495"
     "tokens.txt 144f8a4f639373a1bdf7eabb2437482ef64b0cc5db24ad27cce65f293e4faa24"
+    "test_wavs/test_en_1.wav 02de9b0bea3d4cf7d0d92d2b2de023bbbaa1c952d27e1ab1483e04bb10494ae4"
+    "test_wavs/test_ja_2.wav 28b44bf1d69e7b07ccfeb792543a2e72d0a70e27f80977b005ba033c4e9d227b"
+    "test_wavs/test_ja_en.wav 177d6b91fb387d46aff455ec86fb972597740cc066377c3b2aaa0d41c5bfa976"
 )
 
 matches() {
     echo "$2  $1" | shasum -a 256 -c - >/dev/null 2>&1
 }
 
-mkdir -p "$DEST"
+mkdir -p "$DEST/test_wavs"
 for entry in "${FILES[@]}"; do
     name="${entry%% *}"
     sha="${entry##* }"

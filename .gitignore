@@ -6,14 +6,14 @@ DerivedData/
 *.xcworkspace/xcuserdata/
 .swiftpm/
 
-# WhisperKit・PLaMo・ReazonSpeech のモデル（大きいため。再ダウンロードできる）
+# WhisperKit・PLaMo・ReazonSpeech・Haas のモデル（大きいため。再ダウンロードできる）
 # 末尾に / を付けないのは、別の場所の実体へのリンクにしたときも対象外にするため
 /models
 
 # Python の仮想環境（PLaMo を動かすものをルートに手元で作る。どの場所に作っても対象外にする）
 .venv
 
-# sherpa-onnx のライブラリ（app/fetch-sherpa-onnx.sh で取得する）
+# sherpa-onnx のライブラリと HaasCoreML（app/fetch-sherpa-onnx.sh・app/fetch-haas-coreml.sh で取得する）
 /vendor
 
 .DS_Store

@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-/// 区切って文字にするエンジン（WhisperKit・ReazonSpeech）の区切り方と、誤った字幕（ハルシネーション）の捨て方の調整値。
+/// 区切って文字にするエンジン（WhisperKit・ReazonSpeech・Haas）の区切り方と、誤った字幕（ハルシネーション）の捨て方の調整値。
 /// 自信の下限と繰り返しの上限は、WhisperKit のときだけ使う。
 /// 調整の画面で保存すると、取り込み中でも次に届く音・次の区切りからすぐ反映される。保存した値は次に起動したときも使う
 struct WhisperTuning: Codable, Equatable {
@@ -93,7 +93,7 @@ struct WhisperTuningView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("保存すると、取り込み中でも次の音・次の区切りからすぐ反映されます。相手側・自分側の両方に効きます（WhisperKit か ReazonSpeech を選んでいる側だけ。「Whisper の自信」は WhisperKit のときだけ）")
+            Text("保存すると、取り込み中でも次の音・次の区切りからすぐ反映されます。相手側・自分側の両方に効きます（WhisperKit・ReazonSpeech・Haas を選んでいる側だけ。「Whisper の自信」は WhisperKit のときだけ）")
                 .font(.callout)
                 .foregroundStyle(.secondary)
 

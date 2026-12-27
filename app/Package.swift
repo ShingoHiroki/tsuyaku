@@ -9,13 +9,19 @@ let package = Package(
     platforms: [.macOS(.v26)],
     dependencies: [
         // 版は固定する（動作を確かめた版）
-        .package(url: "https://github.com/argmaxinc/WhisperKit.git", exact: "1.1.1")
+        .package(url: "https://github.com/argmaxinc/WhisperKit.git", exact: "1.1.1"),
+        // Haas を動かす公式のパッケージ（app/fetch-haas-coreml.sh が取得する）
+        .package(path: "../vendor/haas-coreml"),
     ],
     targets: [
         .systemLibrary(name: "CSherpaOnnx", path: "Sources/CSherpaOnnx"),
         .executableTarget(
             name: "Tsuyaku",
-            dependencies: [.product(name: "WhisperKit", package: "WhisperKit"), "CSherpaOnnx"],
+            dependencies: [
+                .product(name: "WhisperKit", package: "WhisperKit"),
+                .product(name: "HaasCoreML", package: "haas-coreml"),
+                "CSherpaOnnx",
+            ],
             swiftSettings: [.swiftLanguageMode(.v5)],
             linkerSettings: [
                 .unsafeFlags(["-L", sherpaLibDir]),

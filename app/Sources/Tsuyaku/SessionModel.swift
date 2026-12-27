@@ -11,7 +11,7 @@ enum Side: String {
 /// 画面の音量のバー（0〜1 は -60dB〜0dB）
 struct LevelMeter {
     var level: Double = 0
-    /// 話し始めと判断する音量の位置（WhisperKit・ReazonSpeech のとき）
+    /// 話し始めと判断する音量の位置（WhisperKit・ReazonSpeech・Haas のとき）
     var threshold: Double?
     /// 話している（音が出ている）と判断しているか
     var active = false
@@ -250,7 +250,7 @@ final class SessionModel: ObservableObject {
                 DebugTrace.log("マイクの権限：許可")
             }
 
-            status = "準備中…（WhisperKit は初回とアプリを作り直した後に、モデルの準備で数分かかることがあります。ReazonSpeech は数秒）"
+            status = "準備中…（WhisperKit は初回とアプリを作り直した後に、モデルの準備で数分かかることがあります。ReazonSpeech は数秒、Haas は十数秒）"
             let remote = makeTranscriber(remoteEngine, side: .remote)
             DebugTrace.log("相手側（\(remote.engineName)）の準備中")
             try await remote.prepare()
@@ -376,6 +376,11 @@ final class SessionModel: ObservableObject {
         DebugTrace.log("停止しました")
     }
 
+    /// 日本語用のエンジンを、英語を話す相手に選んでいるときの注意
+    var remoteEngineWarning: String? {
+        remoteEngine == .haas && remoteLanguage != "ja" ? "Haas は日本語用です。英語の相手には Apple・WhisperKit・ReazonSpeech のどれかを選んでください" : nil
+    }
+
     private func makeTranscriber(_ engine: ASREngine, side: Side) -> LiveTranscriber {
         switch (engine, side) {
         case (.apple, .remote): AppleLiveTranscriber(localeID: remoteLocale)
@@ -385,6 +390,8 @@ final class SessionModel: ObservableObject {
         case (.whisper, .me): SegmentedLiveTranscriber(recognizer: WhisperService.shared, language: "ja")
         case (.reazon, .remote): SegmentedLiveTranscriber(recognizer: ReazonSpeechService.shared, language: remoteLanguage)
         case (.reazon, .me): SegmentedLiveTranscriber(recognizer: ReazonSpeechService.shared, language: "ja")
+        case (.haas, .remote): SegmentedLiveTranscriber(recognizer: HaasService.shared, language: remoteLanguage)
+        case (.haas, .me): SegmentedLiveTranscriber(recognizer: HaasService.shared, language: "ja")
         }
     }
 
@@ -556,7 +563,7 @@ final class SessionModel: ObservableObject {
 final class AudioStats: @unchecked Sendable {
     struct Snapshot {
         var seconds = 0.0
-        /// 音の塊ごとの音量（RMS）の最大値。WhisperKit・ReazonSpeech の話し始めの基準（オレンジの線）と比べる
+        /// 音の塊ごとの音量（RMS）の最大値。WhisperKit・ReazonSpeech・Haas の話し始めの基準（オレンジの線）と比べる
         var maxLevel: Float = 0
         var shown = 0
         var dropped = 0
